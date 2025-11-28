@@ -1,100 +1,143 @@
 // app/page.js
-"use client"; // <--- ISSO É O MAIS IMPORTANTE!
+"use client";
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function Home() {
-  // Cria "estados" para armazenar os dados e o status de carregamento
-  const [usuarios, setUsuarios] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+export default function LoginPage() {
+    const [formData, setFormData] = useState({ email: '', senha: '' });
+    const [statusMessage, setStatusMessage] = useState('');
+    const router = useRouter();
 
-  // useEffect() roda DEPOIS que a página carrega no navegador
-  useEffect(() => {
-    // Define a função que busca os dados
-    async function getUsuarios() {
-      try {
-        // Agora podemos usar a URL relativa!
-        // O navegador vai chamar /api/users do próprio site.
-        const res = await fetch('/api/users'); 
+    const handleChange = (e) => {
+        setFormData({ ...formData, [e.target.name]: e.target.value });
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setStatusMessage('Verificando credenciais...');
         
-        if (!res.ok) {
-          throw new Error('Falha ao buscar dados da API');
+        try {
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(formData),
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                // Erro 401: Credenciais inválidas
+                throw new Error(data.error || 'Falha na autenticação.');
+            }
+
+            // Login Bem-Sucedido
+            setStatusMessage(`Login realizado! Bem-vindo(a), ${data.user.nome}.`);
+            
+            // --- O "ALGO A MAIS": CRIAR O COOKIE DE AUTENTICAÇÃO ---
+            // Cria um cookie chamado 'auth_token' que dura 1 dia (86400 segundos)
+            // Isso serve como o "crachá" que o middleware vai verificar
+            document.cookie = "auth_token=true; path=/; max-age=86400"; 
+            // -------------------------------------------------------
+
+            // Redireciona para a página de usuários
+            router.push('/users');
+
+        } catch (error) {
+            setStatusMessage(`Falha no Login: ${error.message}`);
         }
-        
-        const data = await res.json();
-        setUsuarios(data); // Coloca os usuários no "estado"
-      
-      } catch (err) {
-        setError(err.message); // Salva a mensagem de erro
-      
-      } finally {
-        setIsLoading(false); // Para de carregar
-      }
-    }
+    };
 
-    // Chama a função
-    getUsuarios();
-  }, []); // O [] vazio faz com que isso rode apenas uma vez
-
-  // ------ Renderização condicional ------
-  
-  // 1. Se estiver carregando...
-  if (isLoading) {
     return (
-      <main style={{ padding: '20px', fontFamily: 'Arial, sans-serif' }}>
-        <h1>Sistema de Gestão de Projetos</h1>
-        <h2>Cadastro 1: Usuários (Listar)</h2>
-        <p>Carregando usuários...</p>
-      </main>
-    );
-  }
+        <div style={containerStyle}>
+            <div style={formWrapperStyle}>
+                {/* Título em Preto conforme solicitado */}
+                <h2 style={{color: '#000', fontWeight: '600'}}>Login do Sistema de Projetos</h2>
+                <p style={{marginBottom: '20px', color: '#555'}}>Entre com seu e-mail e senha para continuar.</p>
+                
+                {/* Formulário de Login */}
+                <form onSubmit={handleSubmit} style={formStyle}>
+                    <input style={inputStyle} type="email" name="email" value={formData.email} onChange={handleChange} placeholder="Email" required />
+                    <input style={inputStyle} type="password" name="senha" value={formData.senha} onChange={handleChange} placeholder="Senha" required />
+                    <button type="submit" style={submitButtonStyle}>Entrar</button>
+                </form>
 
-  // 2. Se der erro...
-  if (error) {
-    return (
-      <main style={{ padding: '20px', fontFamily: 'Arial, sans-serif' }}>
-        <h1>Sistema de Gestão de Projetos</h1>
-        <h2>Cadastro 1: Usuários (Listar)</h2>
-        <p style={{ color: 'red' }}>Erro ao carregar dados: {error}</p>
-      </main>
-    );
-  }
+                <p style={{ color: statusMessage.startsWith('Falha') ? '#dc3545' : '#28a745', fontSize: '14px', marginTop: '10px' }}>{statusMessage}</p>
 
-  // 3. Se tudo deu certo...
-  return (
-    <main style={{ padding: '20px', fontFamily: 'Arial, sans-serif' }}>
-      <h1>Sistema de Gestão de Projetos</h1>
-      <h2>Cadastro 1: Usuários (Listar)</h2>
-      
-      <table border="1" cellPadding="8" cellSpacing="0" style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead style={{ backgroundColor: '#f0f0f0' }}>
-          <tr>
-            <th>ID</th>
-            <th>Nome</th>
-            <th>Email</th>
-            <th>Papel</th>
-          </tr>
-        </thead>
-        <tbody>
-          {usuarios.length > 0 ? (
-            usuarios.map((user) => (
-              <tr key={user.id}>
-                <td>{user.id}</td>
-                <td>{user.nome}</td>
-                <td>{user.email}</td>
-                <td>{user.papel}</td>
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan="4" style={{ textAlign: 'center' }}>
-                Nenhum usuário encontrado no banco de dados.
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </main>
-  );
+                <hr style={{ margin: '20px 0' }}/>
+                
+                {/* Botão para Cadastrar Novo Usuário (Requisito Item 7) */}
+                <p style={{marginBottom: '10px', color: '#666'}}>Não possui uma conta?</p>
+                <button 
+                    onClick={() => router.push('/users?register=true')}
+                    style={registerButtonStyle}
+                >
+                    Cadastrar Novo Usuário
+                </button>
+
+            </div>
+        </div>
+    );
 }
+
+// Estilos
+const containerStyle = {
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: '100vh',
+    backgroundColor: '#f8f9fa',
+    fontFamily: 'Arial, sans-serif',
+};
+
+const formWrapperStyle = {
+    padding: '40px',
+    backgroundColor: 'white',
+    borderRadius: '10px',
+    boxShadow: '0 8px 16px rgba(0, 0, 0, 0.15)',
+    maxWidth: '450px',
+    width: '100%',
+    textAlign: 'center',
+};
+
+const formStyle = {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '15px',
+    marginBottom: '15px',
+};
+
+const inputStyle = {
+    padding: '12px',
+    border: '1px solid #ced4da',
+    borderRadius: '6px',
+    fontSize: '16px',
+    color: '#495057',
+};
+
+const submitButtonStyle = {
+    padding: '12px',
+    backgroundColor: '#007bff',
+    color: 'white',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontSize: '16px',
+    fontWeight: 'bold',
+    transition: 'background-color 0.3s',
+};
+
+const registerButtonStyle = {
+    padding: '12px',
+    backgroundColor: '#28a745',
+    color: 'white',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontSize: '16px',
+    fontWeight: 'bold',
+    width: '100%',
+    transition: 'background-color 0.3s',
+};
